@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Office Supplies</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-50">
+
+    <div id="dashboard-page" class="min-h-screen flex">
+        <aside class="sidebar w-64 bg-white border-r border-gray-200 p-6 flex flex-col fixed h-full">
+            <h2 class="text-xl font-bold mb-1">Office Supplies</h2>
+            <p class="text-xs text-gray-400 mb-8">Inventory System</p>
+            
+            <nav class="space-y-2 flex-grow">
+                <button onclick="showSection('overview')" id="nav-overview" class="nav-btn active">
+                    <i class="fas fa-th-large mr-3"></i> Dashboard
+                </button>
+                <button onclick="showSection('supplies')" id="nav-supplies" class="nav-btn">
+                    <i class="fas fa-box mr-3"></i> Supplies
+                </button>
+            </nav>
+            
+            <button onclick="logout()" class="nav-btn text-gray-400 hover:text-red-500 mt-auto">
+                <i class="fas fa-sign-out-alt mr-3"></i> Logout
+            </button>
+        </aside>
+
+        <main class="flex-1 ml-64 p-8 overflow-y-auto">
+            <header class="flex justify-between items-center mb-8">
+                <div>
+                    <h2 id="section-title" class="text-2xl font-bold">Dashboard</h2>
+                    <p id="section-desc" class="text-gray-500 text-sm">Overview of your office supplies</p>
+                </div>
+                <button onclick="openModal()" class="btn-primary">
+                    <i class="fas fa-plus mr-2 text-xs"></i> Add Item
+                </button>
+            </header>
+
+            <div id="overview-section" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="stat-card">
+                    <div class="icon-box-blue mb-4"><i class="fas fa-box"></i></div>
+                    <p class="text-3xl font-bold" id="stat-total">0</p>
+                    <p class="text-gray-400 text-sm">Total Supplies</p>
+                </div>
+                <div class="stat-card">
+                    <div class="icon-box-green mb-4"><i class="fas fa-boxes"></i></div>
+                    <p class="text-3xl font-bold" id="stat-stock">0</p>
+                    <p class="text-gray-400 text-sm">Available Stock</p>
+                </div>
+                <div class="stat-card">
+                    <div class="icon-box-orange mb-4"><i class="fas fa-exclamation-triangle"></i></div>
+                    <p class="text-3xl font-bold text-orange-600" id="stat-low">0</p>
+                    <p class="text-gray-400 text-sm">Low Stock Items</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-4 border-b border-gray-100 font-bold bg-gray-50/50" id="table-title">Recent Activity</div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-xs uppercase text-gray-500 font-semibold">
+                            <tr>
+                                <th class="p-4">Item Name</th>
+                                <th class="p-4">Category</th>
+                                <th class="p-4">Quantity</th>
+                                <th class="p-4">Unit</th>
+                                <th class="p-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-table-body" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="item-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
+            <h3 id="modal-header" class="text-xl font-bold mb-6">Add New Supply</h3>
+            <form id="item-form" class="space-y-4">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label class="label-text">Item Name</label>
+                    <input type="text" id="m-name" required class="input-field">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="label-text">Category</label>
+                        <select id="m-category" class="input-field">
+                            <option>Paper Products</option>
+                            <option>Writing Instruments</option>
+                            <option>Office Equipment</option>
+                            <option>Filing</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="label-text">Unit</label>
+                        <input type="text" id="m-unit" placeholder="e.g. reams" class="input-field">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="label-text">Quantity</label>
+                        <input type="number" id="m-qty" required class="input-field">
+                    </div>
+                    <div>
+                        <label class="label-text">Min. Threshold</label>
+                        <input type="number" id="m-threshold" value="5" class="input-field">
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-3 pt-6">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-gray-400 font-medium">Cancel</button>
+                    <button type="submit" class="btn-primary">Save Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
