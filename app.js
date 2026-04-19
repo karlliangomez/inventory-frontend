@@ -1,81 +1,99 @@
-// Security Check: Redirect to login if no token exists
-if (!localStorage.getItem("jwtToken")) {
-    window.location.href = "index.html";
-}
+if (!localStorage.getItem("jwtToken")) window.location.href = "index.html";
 
-function logout() {
-    localStorage.removeItem("jwtToken");
-    window.location.href = "index.html";
-}
+function logout() { localStorage.removeItem("jwtToken"); window.location.href = "index.html"; }
 
-// Navigation Logic
+let currentTab = 'overview';
+
 function showSection(section) {
+    currentTab = section;
+    const table = document.getElementById('inventory-table');
     const overview = document.getElementById('overview-section');
-    const tableTitle = document.getElementById('table-title');
-    const title = document.getElementById('section-title');
-    const desc = document.getElementById('section-desc');
-
-    document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
     
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
     if (section === 'supplies') {
         overview.classList.add('hidden');
+        table.classList.add('show-actions'); // SHOWS THE COLUMN
         document.getElementById('nav-supplies').classList.add('active');
-        tableTitle.innerText = "All Supplies Management";
-        title.innerText = "Supplies Management";
-        desc.innerText = "Add, edit, or remove items from inventory";
+        document.getElementById('section-title').innerText = "Supplies Management";
     } else {
         overview.classList.remove('hidden');
+        table.classList.remove('show-actions'); // HIDES THE COLUMN
         document.getElementById('nav-overview').classList.add('active');
-        tableTitle.innerText = "Recent Activity";
-        title.innerText = "Dashboard";
-        desc.innerText = "Overview of your office supplies";
+        document.getElementById('section-title').innerText = "Dashboard";
     }
     refreshTable();
 }
 
-// Table Rendering
 async function refreshTable() {
     const supplies = await getSupplies();
     const tbody = document.getElementById('inventory-table-body');
-    if(!tbody) return;
-    
     tbody.innerHTML = '';
-    let totalStock = 0;
-    let lowStockCount = 0;
+
+    let totalStock = 0, lowCount = 0;
 
     supplies.forEach(item => {
-        const { item_name, category, quantity, unit, min_threshold } = item.attributes;
+        const data = item.attributes || item;
         const id = item.id;
-        const threshold = min_threshold || 5;
-        const isLow = quantity <= threshold;
+        const isLow = data.quantity <= (data.min_threshold || 5);
+        
+        totalStock += (data.quantity || 0);
+        if (isLow) lowCount++;
 
-        totalStock += quantity;
-        if (isLow) lowStockCount++;
-
+        // We use data-attributes to avoid breaking the onclick with quotes
         tbody.innerHTML += `
-            <tr class="hover:bg-gray-50 transition">
-                <td class="p-4 font-semibold text-gray-700">${item_name}</td>
-                <td class="p-4 text-gray-500">${category}</td>
-                <td class="p-4 ${isLow ? 'text-orange-600 font-bold' : ''}">${quantity}</td>
-                <td class="p-4 text-gray-400 text-sm">${unit}</td>
-                <td class="p-4 text-right">
-                    <button onclick="editUI(${id}, '${item_name}', '${category}', ${quantity}, '${unit}', ${threshold})" class="text-blue-600 mr-3">Edit</button>
-                    <button onclick="deleteUI(${id})" class="text-red-400">Delete</button>
+            <tr>
+                <td class="p-4 font-medium">${data.item_name}</td>
+                <td class="p-4 text-gray-500">${data.category}</td>
+                <td class="p-4">${data.quantity}</td>
+                <td class="p-4 text-gray-400 text-sm">${data.unit}</td>
+                <td class="p-4 text-right column-action">
+                    <button onclick="prepareEdit(${id})" class="text-blue-600 mr-2">Edit</button>
+                    <button onclick="handleDelete(${id})" class="text-red-400">Delete</button>
                 </td>
             </tr>
         `;
+        // Store the data on the window so prepareEdit can find it easily
+        window[`item_${id}`] = data;
     });
 
-    if(document.getElementById('stat-total')) {
-        document.getElementById('stat-total').innerText = supplies.length;
-        document.getElementById('stat-stock').innerText = totalStock;
-        document.getElementById('stat-low').innerText = lowStockCount;
+    document.getElementById('stat-total').innerText = supplies.length;
+    document.getElementById('stat-stock').innerText = totalStock;
+    document.getElementById('stat-low').innerText = lowCount;
+}
+
+// Fixed Edit function: Finds the data in the stored window object
+function prepareEdit(id) {
+    const data = window[`item_${id}`];
+    openModal();
+    document.getElementById('modal-header').innerText = "Edit Item";
+    document.getElementById('edit-id').value = id;
+    document.getElementById('m-name').value = data.item_name;
+    document.getElementById('m-category').value = data.category;
+    document.getElementById('m-qty').value = data.quantity;
+    document.getElementById('m-unit').value = data.unit;
+    document.getElementById('m-threshold').value = data.min_threshold;
+}
+
+// Update these specific functions in app.js:
+
+async function handleDelete(id) {
+    if (confirm("Are you sure you want to delete this item?")) {
+        const success = await deleteSupply(id);
+        if (success) {
+            // Wait for the table to fetch the NEW list from the server
+            await refreshTable(); 
+            alert("Deleted successfully!");
+        } else {
+            alert("Failed to delete. Check Strapi Permissions for 'Delete'.");
+        }
     }
 }
 
-// Modal Form Submission
-document.getElementById('item-form')?.addEventListener('submit', async (e) => {
+// Fixed Form Submission Logic
+document.getElementById('item-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    
     const id = document.getElementById('edit-id').value;
     const payload = {
         item_name: document.getElementById('m-name').value,
@@ -85,36 +103,24 @@ document.getElementById('item-form')?.addEventListener('submit', async (e) => {
         min_threshold: parseInt(document.getElementById('m-threshold').value)
     };
 
-    const success = id ? await updateSupply(id, payload) : await addSupply(payload);
-    if (success) { closeModal(); refreshTable(); }
+    let success;
+    if (id) {
+        // We have an ID, so we are editing an existing item
+        success = await updateSupply(id, payload);
+    } else {
+        // No ID, so we are creating a new item
+        success = await addSupply(payload);
+    }
+
+    if (success) {
+        closeModal();
+        await refreshTable(); // Ensure this is awaited!
+    } else {
+        alert("Error: Could not save data to server.");
+    }
 });
 
-// UI Helper Functions
-function openModal() {
-    document.getElementById('item-form').reset();
-    document.getElementById('edit-id').value = '';
-    document.getElementById('modal-header').innerText = "Add New Supply";
-    document.getElementById('item-modal').classList.remove('hidden');
-}
+function openModal() { document.getElementById('item-modal').classList.remove('hidden'); }
+function closeModal() { document.getElementById('item-modal').classList.add('hidden'); document.getElementById('item-form').reset(); }
 
-function closeModal() { document.getElementById('item-modal').classList.add('hidden'); }
-
-function editUI(id, name, cat, qty, unit, threshold) {
-    openModal();
-    document.getElementById('modal-header').innerText = "Edit Supply";
-    document.getElementById('edit-id').value = id;
-    document.getElementById('m-name').value = name;
-    document.getElementById('m-category').value = cat;
-    document.getElementById('m-qty').value = qty;
-    document.getElementById('m-unit').value = unit;
-    document.getElementById('m-threshold').value = threshold;
-}
-
-async function deleteUI(id) {
-    if (confirm("Delete this item?")) {
-        if (await deleteSupply(id)) refreshTable();
-    }
-}
-
-// Run refresh on load
 refreshTable();
